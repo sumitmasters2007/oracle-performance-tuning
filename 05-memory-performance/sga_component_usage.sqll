@@ -1,0 +1,86 @@
+
+-- ============================================================
+-- File Name    : sga_component_usage.sql
+-- Purpose      : Monitor Oracle SGA component memory usage
+-- Database     : Oracle 19c
+-- Description  : Reports current SGA component sizes,
+--                minimum and maximum sizes, and resize activity.
+-- ============================================================
+
+SET LINESIZE 220
+SET PAGESIZE 100
+SET VERIFY OFF
+
+COLUMN component FORMAT A35
+COLUMN current_mb FORMAT 999,999,990.00
+COLUMN minimum_mb FORMAT 999,999,990.00
+COLUMN maximum_mb FORMAT 999,999,990.00
+COLUMN user_specified_mb FORMAT 999,999,990.00
+COLUMN last_oper_type FORMAT A12
+COLUMN last_oper_mode FORMAT A12
+
+PROMPT
+PROMPT ============================================================
+PROMPT SGA COMPONENT CONFIGURATION
+PROMPT ============================================================
+
+SELECT
+    name,
+    display_value
+FROM v$parameter
+WHERE name IN (
+    'sga_target',
+    'sga_max_size',
+    'memory_target',
+    'memory_max_target',
+    'statistics_level'
+)
+ORDER BY name;
+
+PROMPT
+PROMPT ============================================================
+PROMPT CURRENT SGA COMPONENT ALLOCATION
+PROMPT ============================================================
+
+SELECT
+    component,
+    ROUND(current_size / 1024 / 1024, 2) AS current_mb,
+    ROUND(min_size / 1024 / 1024, 2) AS minimum_mb,
+    ROUND(max_size / 1024 / 1024, 2) AS maximum_mb,
+    ROUND(user_specified_size / 1024 / 1024, 2)
+        AS user_specified_mb,
+    oper_count,
+    last_oper_type,
+    last_oper_mode,
+    last_oper_time
+FROM v$sga_dynamic_components
+ORDER BY current_size DESC;
+
+PROMPT
+PROMPT ============================================================
+PROMPT SGA MEMORY SUMMARY BY COMPONENT
+PROMPT ============================================================
+
+SELECT
+    component,
+    ROUND(current_size / 1024 / 1024, 2) AS current_mb,
+    ROUND(current_size * 100 / SUM(current_size) OVER (), 2)
+        AS pct_of_dynamic_components
+FROM v$sga_dynamic_components
+ORDER BY current_size DESC;
+
+PROMPT
+PROMPT ============================================================
+PROMPT TOTAL SGA MEMORY
+PROMPT ============================================================
+
+SELECT
+    ROUND(SUM(value) / 1024 / 1024, 2) AS total_sga_mb
+FROM v$sga;
+
+PROMPT
+PROMPT ============================================================
+PROMPT END OF SGA COMPONENT REPORT
+PROMPT ============================================================
+
+SET VERIFY ON
